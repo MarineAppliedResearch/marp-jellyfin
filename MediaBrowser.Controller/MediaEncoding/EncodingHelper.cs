@@ -2982,11 +2982,16 @@ namespace MediaBrowser.Controller.MediaEncoding
                     // Important: If this is ever re-enabled, make sure not to use it with wtv because it breaks seeking
                     // Disable -noaccurate_seek on mpegts container due to the timestamps issue on some clients,
                     // but it's still required for fMP4 container otherwise the audio can't be synced to the video.
+                    // Only fast-seek when the video stream itself is being copied verbatim: ffmpeg cannot
+                    // retimestamp a copied bitstream, so the nearest-keyframe snap is unavoidable there anyway.
+                    // When the video is genuinely being transcoded, accurate seeking works and avoids Jellyfin
+                    // mislabeling a cold-started segment with the requested time instead of its real position.
                     if (!string.Equals(state.InputContainer, "wtv", StringComparison.OrdinalIgnoreCase)
                         && !string.Equals(segmentFormat, "ts", StringComparison.OrdinalIgnoreCase)
                         && state.TranscodingType != TranscodingJobType.Progressive
                         && !state.EnableBreakOnNonKeyFrames(outputVideoCodec)
-                        && (state.BaseRequest.StartTimeTicks ?? 0) > 0)
+                        && (state.BaseRequest.StartTimeTicks ?? 0) > 0
+                        && IsCopyCodec(state.OutputVideoCodec))
                     {
                         seekParam += " -noaccurate_seek";
                     }
